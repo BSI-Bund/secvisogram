@@ -20,10 +20,11 @@ This document gives an overview on how to develop Secvisogram, the general techn
   - [Form Editor](#form-editor)
   - [Navigation](#navigation)
   - [Validation](#validation)
+  - [Test IDs](#test-ids)
   - [Sanitizing](#sanitizing)
   - [Data Model](#data-model)
 - [Debugging & Testing Secvisogram](#debugging--testing-secvisogram)
-  - [Preperation](#preperation)
+  - [Preparation](#preparation)
   - [Unit Tests](#unit-tests)
   - [E2E Tests](#e2e-tests)
 - [CLI](#cli)
@@ -97,8 +98,7 @@ Tailwind-CSS is a CSS-Framework and library of CSS-classes to be reused across c
 | Validation    | AJV           | Performs the JSON Schema validation according to the CSAF specification. See [AJV](https://github.com/ajv-validator/ajv)                                  |
 | HTML-Template | mustache      | Logic-less templates. See [mustache](https://github.com/janl/mustache.js)                                                                                 |
 | Testing       | Vitest        | Next generation testing framework powered by Vite. See [Vitest](https://vitest.dev/)                                                                      |
-|               | Playwright    | Playwright Test is a full-featured test runner built for end-to-end testing. See [https://playwright.dev/](https://playwright.dev/)                       |
-|               | Storybook     | Storybook is a frontend workshop tool to develop ui components in isolation. See [https://storybook.js.org/](https://storybook.js.org/)                   |
+|               | Playwright    | Playwright Test is a full-featured test runner built for end-to-end testing. See [https://playwright.dev/](https://playwright.dev/)                       |     |
 | Parsing       | xml2js        | XML-parser. See [xml2js](https://github.com/Leonidas-from-XIV/node-xml2js)                                                                                |
 |               | json-pointer  | Some utilities for JSON pointers described by RFC 6901. See [json-pointer](https://github.com/manuelstofer/json-pointer)                                  |
 | CLI           | yargs         | Yargs helps you build interactive command line tools. See [yargs](https://github.com/yargs/yargs)                                                         |
@@ -106,12 +106,11 @@ Tailwind-CSS is a CSS-Framework and library of CSS-classes to be reused across c
 
 ## Building Secvisogram
 
-| Command             | Purpose                                                             |
-| ------------------- | ------------------------------------------------------------------- |
-| `npm run dev`       | Starts the development server                                       |
-| `npm test`          | Runs typecheck, the linter and the test suite                       |
-| `npm run build`     | Builds the application as a static asset and places it into `dist/` |
-| `npm run storybook` | Run the storybook                                                   |
+| Command         | Purpose                                                             |
+| --------------- | ------------------------------------------------------------------- |
+| `npm run dev`   | Starts the development server                                       |
+| `npm test`      | Runs typecheck, the linter and the test suite                       |
+| `npm run build` | Builds the application as a static asset and places it into `dist/` |
 
 ## Building & Deploying Secvisogram into Production
 
@@ -283,6 +282,14 @@ Opening the app with an `advisoryId` query parameter (e.g. `/?advisoryId=<id>`) 
 
 The application uses two validation patterns: The fast HTML5 validation; and the validation according to the JSON schema, which kicks in either 300ms after editing the document or when changing the tab. The status of the validation is shown in the "Form Editor" tab, the "JSON Editor" tab and the "Preview" tab.
 
+### Test IDs
+
+The error panel of the sidebar (`app/lib/app/SecvisogramPage/View/SideBar/ErrorPanel.js`) shows the ID of the CSAF test (e.g. `6.1.27.11`) that reported an error. The ID is optional (`testId` in `TypedValidationError`); errors without one, such as the schema tests (`csaf_2_x_strict`), are shown without an ID.
+
+- Client-side validation (`app/lib/core/v2_0.js`, `app/lib/core/v2_1.js`): The ID is derived from the _export key_ of the test in the validator library (e.g. `mandatoryTest_6_1_27_11`), not from `Function.name`, because function names are mangled in the minified browser bundle.
+- Validator service (`app/lib/editorHost.js`, `remoteValidationErrors`): The ID is derived from the `name` of each test in the service response.
+- In both cases `testIdFromName` in `app/lib/shared/testId.js` converts the name to the ID (`mandatoryTest_6_1_27_11` becomes `6.1.27.11`).
+
 ### Sanitizing
 
 The "CSAF Document" tab uses an algorithm to remove elements which are either invalid, empty or null (see `app/lib/shared/Core/entities/DocumentEntity.js`) and shows the removed paths.
@@ -293,7 +300,7 @@ The application state is maintained in the `app/lib/SecvisogramPage.js`. It cont
 
 ## Debugging & Testing Secvisogram
 
-## Preperation
+### Preparation
 
 The E2E tests require to run `npm run build && npm run build:editor` once.
 
@@ -303,17 +310,17 @@ All tests together can be run via `npm test` from root or `/app` (the following 
 
 Unit tests account for the logic behind the `Core` component and are written using Vitest.
 
-You can run them from CLI via `npm test:unit`. You can enter the watch mode to re-run tests (automatically) you are currently working on via `npm test:unit:watch`.
+You can run them from CLI via `npm run test:unit`. You can enter the watch mode to re-run tests (automatically) you are currently working on via `npm run test:unit:watch`.
 
 These are located in the folder `/app/tests/unit`.
 
-## E2E Tests
+### E2E Tests
 
 End to End tests check the correct behaviour for the `SecvisogramPage` and `SecvisogramEditor` in the browser, using Playwright.
 
-You can run them from CLI via `npm test:playwright` (headless) or via `npm test:playwright:ui` (interactive UI mode).
+You can run them from CLI via `npm run test:playwright` (headless) or via `npm run test:playwright:ui` (interactive UI mode).
 
-The results will be shown in the browser at [http://localhost:9323](http://localhost:9323) (last results can be opened anytime via `npm test:playwright:report`)
+The results will be shown in the browser at [http://localhost:9323](http://localhost:9323) (last results can be opened anytime via `npm run test:playwright:report`)
 
 These are located in the folder `/app/tests/e2e`.
 
