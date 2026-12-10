@@ -549,6 +549,7 @@ function View({
         defaultSource={preselected}
         originalValues={originalValues}
         advisoryState={advisoryState}
+        host={host}
         uiSchemaVersion={uiSchemaVersion}
         formValues={formValues}
         documentIsValid={!errors.length}
@@ -632,9 +633,11 @@ function View({
 
   /**
    * Prevents accidental loss of changes of the editor state
-   * (e.g. browser refresh).
+   * (e.g. browser refresh). An embedded editor leaves this to its host.
    */
   React.useEffect(() => {
+    if (host) return
+
     //
     // Enable the cypress test to wait the settling of the document
     //
@@ -653,7 +656,7 @@ function View({
     return () => {
       window.removeEventListener('beforeunload', handler)
     }
-  }, [originalValues, formValues])
+  }, [host, originalValues, formValues])
 
   /**
    * Reports the document the editor holds to the embedding page.
@@ -726,6 +729,23 @@ function View({
     return { summary: prefilledSummary, legacyVersion: prefilledLegacyVersion }
   }
 
+  const allKeyBindings = appConfig?.keyBindings
+    ? Object.values(appConfig.keyBindings)
+    : []
+
+  /**
+   * Key bindings an embedded editor acts on. New (there is no New Document
+   * flow), Save (persistence is up to the host) and Validate without a
+   * validator service are left to the browser and the host page.
+   */
+  const embeddedKeyBindings = allKeyBindings.filter(
+    (keyName) =>
+      keyName !== appConfig.keyBindings.keyNew &&
+      keyName !== appConfig.keyBindings.keySave &&
+      (keyName !== appConfig.keyBindings.keyValidate ||
+        Boolean(appConfig.validatorUrl)),
+  )
+
   /**
    * handles the key down event
    *
@@ -749,7 +769,7 @@ function View({
     } else if (keyName === appConfig.keyBindings.keyNew) {
       // ctrl+N could not be overwritten
       //https://stackoverflow.com/questions/38838302/any-way-to-override-ctrln-to-open-a-new-window-in-chrome
-      onNewHandler()
+      if (!host) onNewHandler()
     } else if (keyName === appConfig.keyBindings.keyExportStripped) {
       openExportDialogPreselected('CSAFJSONSTRIPPED')
     } else if (keyName === appConfig.keyBindings.keyExportNotStripped) {
@@ -817,10 +837,27 @@ function View({
    * Get all possible key bindings concatenated with ','
    */
   function getAllKeybindings() {
-    return appConfig?.keyBindings
-      ? Object.values(appConfig.keyBindings).join(',')
-      : ''
+    return (host ? embeddedKeyBindings : allKeyBindings).join(',')
   }
+
+  const editorRootRef = React.useRef(
+    /** @type {HTMLDivElement | null} */ (null),
+  )
+
+  /**
+   * Embedded editors only react to key events that originate inside their own
+   * shadow root. The events are retargeted to the custom element on
+   * `document`, so the composed path is what tells them apart.
+   */
+  const acceptKeyEvent = React.useCallback(
+    /** @param {KeyboardEvent} event */
+    (event) => {
+      if (!host) return true
+      const root = editorRootRef.current?.getRootNode()
+      return Boolean(root && event.composedPath().includes(root))
+    },
+    [host],
+  )
 
   const documentEditor = React.useMemo(
     /**
@@ -918,11 +955,10 @@ function View({
             <Hotkeys
               keyName={getAllKeybindings()}
               onKeyDown={keyDownHandler}
-              filter={() => {
-                return true
-              }}
+              filter={acceptKeyEvent}
             >
               <div
+                ref={editorRootRef}
                 className="mx-auto w-full h-full grid grid-cols-[1fr_auto] grid-rows-[53px_36px_minmax(0,1fr)]"
                 tabIndex={0}
               >
@@ -1111,11 +1147,12 @@ function View({
                 {activeTab !== 'DOCUMENTS' && (
                   <div className="col-span-2 bg-slate-600 flex items-center justify-between">
                     <div className="pl-5">
-                      {(appConfig.loginAvailable &&
+                      {!host &&
+                      ((appConfig.loginAvailable &&
                         userInfo?.groups &&
                         canCreateDocuments(userInfo.groups)) ||
-                      (appConfig.loginAvailable && !userInfo) ||
-                      !appConfig.loginAvailable ? (
+                        (appConfig.loginAvailable && !userInfo) ||
+                        !appConfig.loginAvailable) ? (
                         <button
                           data-testid="new_document_button"
                           className="text-gray-300 hover:bg-slate-700 hover:text-white text-sm font-bold p-2 h-auto"
