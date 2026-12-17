@@ -61,7 +61,7 @@
     "react-i18next": "^17.0.13",
     "react-markdown": "^10.1.0",
     "react-monaco-editor": "^0.59.0",
-    "semver": "^7.7.4",
+    "semver": "^7.8.6",
     "shallowequal": "^1.1.0"
   },
   "devDependencies": {
